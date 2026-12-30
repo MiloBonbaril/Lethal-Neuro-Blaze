@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<title>Aletheia — Lethal Neuro Blaze</title>
+</head>
+<body>
+
+<!-- ═════════════ CENTRE DE CONTRÔLE ═════════════ -->
+<main id="regie" hidden>
+  <header class="entete">
+    <div class="marque">
+      <h1><span class="sr">Lethal Neuro Blaze — centre de contrôle</span><span class="glyphes" data-glyphes="LETHAL/NEURO/BLAZE" aria-hidden="true"></span></h1>
+      <p class="titre">Aletheia · apprentissage en direct</p>
+    </div>
+    <div class="etats" role="status">
+      <div class="plaque" id="p-lien"><small>Liaison</small><strong id="t-lien">Connexion…</strong></div>
+      <div class="plaque" id="p-etat"><small>État</small><strong id="t-etat">En attente</strong></div>
+      <div class="plaque" id="p-nature"><small>Apprentissage</small><strong id="t-nature">En attente</strong></div>
+      <div class="plaque" id="p-mode"><small>Source</small><strong id="t-mode">En attente</strong></div>
+    </div>
+  </header>
+
+  <div class="figee" id="figee" role="alert"></div>
+  <p class="message" id="message" role="status" hidden></p>
+  <p class="note origine perissable" id="origine" hidden></p>
+  <p class="message perissable" id="mesure-bandeau" role="status" hidden>Mesure en cours : Ale 1, figée, affronte trois références. Le jeu et les joueurs à l'écran sont les siens. Rien n'est appris, et les compteurs d'entraînement (épisode, récompense, record) ne bougent pas.</p>
+
+  <section class="console" aria-label="Commandes">
+    <div class="groupe">
+      <button type="button" class="principal" data-cmd="resume">Reprendre</button>
+      <button type="button" data-cmd="pause">Pause</button>
+    </div>
+    <div class="groupe" role="group" aria-label="Apprentissage">
+      <button type="button" data-cmd="training" data-value="true" aria-pressed="false">Entraînement</button>
+      <button type="button" data-cmd="training" data-value="false" aria-pressed="false">Évaluation</button>
+    </div>
+    <div class="groupe" role="group" aria-label="Vitesse du laboratoire" id="g-vitesse">
+      <button type="button" data-cmd="speed" data-value="1" data-label="Vitesse ×1" aria-pressed="false">×1</button>
+      <button type="button" data-cmd="speed" data-value="4" data-label="Vitesse ×4" aria-pressed="false">×4</button>
+      <button type="button" data-cmd="speed" data-value="16" data-label="Vitesse ×16" aria-pressed="false">×16</button>
+    </div>
+    <div class="groupe">
+      <button type="button" data-cmd="save">Sauvegarder</button>
+      <select id="ckpt" aria-label="Sauvegarde à charger"></select>
+      <button type="button" data-cmd="load">Charger</button>
+      <button type="button" class="danger" data-cmd="end">Terminer l'épisode</button>
+    </div>
+    <form class="eps" id="f-eps" novalidate>
+      <label for="eps-curseur">Epsilon — part de hasard (0 à 1)</label>
+      <input type="range" id="eps-curseur" min="0" max="1" step="0.01" value="0">
+      <input type="number" id="eps-nombre" min="0" max="1" step="0.01" inputmode="decimal" aria-label="Valeur d'epsilon">
+      <button type="submit" id="eps-envoi">Appliquer</button>
+    </form>
+    <div class="groupe" role="group" aria-labelledby="l-siege" id="g-siege" hidden>
+      <span class="sous" id="l-siege">Siège affiché</span>
+      <button type="button" data-cmd="seat" data-value="0" data-label="Siège Ale 1" aria-pressed="false">Ale 1</button>
+      <button type="button" data-cmd="seat" data-value="1" data-label="Siège Ale 2" aria-pressed="false">Ale 2</button>
+      <button type="button" data-cmd="seat" data-value="2" data-label="Siège Ale 3" aria-pressed="false">Ale 3</button>
+      <button type="button" data-cmd="seat" data-value="3" data-label="Siège Ale 4" aria-pressed="false">Ale 4</button>
+    </div>
+    <p class="raisons" id="raisons" hidden></p>
+    <p class="retour" id="retour" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="bloc" id="bloc-modes" aria-labelledby="h-modes">
+    <header><h2 id="h-modes">Modes, évaluation, ligue</h2><span class="note">Le mode se choisit au lancement de main.py : ces repères ne sont pas cliquables.</span></header>
+    <div class="groupe modes" role="group" aria-label="Mode de la session">
+      <button type="button" disabled data-repere="live" aria-pressed="false">Live</button>
+      <button type="button" disabled data-repere="lab" aria-pressed="false">Laboratoire</button>
+      <button type="button" disabled data-repere="observe" aria-pressed="false">Observation</button>
+      <button type="button" disabled data-repere="selfplay" aria-pressed="false">Autojeu</button>
+      <button type="button" disabled data-repere="league" aria-pressed="false">Ligue</button>
+    </div>
+    <dl class="suivi perissable">
+      <div><dt>Évaluation</dt><dd data-v="evalEtat">pas encore disponible</dd></div>
+      <div><dt>Évaluation en cours</dt><dd data-v="evaluation">pas encore disponible</dd></div>
+      <div><dt>Ligue</dt><dd data-v="ligue">pas encore disponible</dd></div>
+    </dl>
+    <ul class="lignes perissable" id="ligue-sieges"></ul>
+    <form class="eval" id="f-eval" novalidate>
+      <label>Modèle à évaluer<select id="eval-modele" disabled></select></label>
+      <label>Matchs (1 à 100)<input type="number" id="eval-matchs" min="1" max="100" step="1" value="5" inputmode="numeric" disabled></label>
+      <label>Libellé (facultatif)<input type="text" id="eval-label" maxlength="80" autocomplete="off" disabled></label>
+      <button type="submit" id="eval-lancer" disabled>Lancer l'évaluation</button>
+      <button type="button" id="eval-arreter" disabled>Arrêter l'évaluation</button>
+    </form>
+    <p class="raisons" id="eval-raison">Évaluation indisponible : en attente du serveur.</p>
+    <p class="sous lignes-titre">Derniers résultats d'évaluation</p>
+    <ul class="lignes perissable" id="eval-resultats"></ul>
+  </section>
+
+  <section class="joueurs-bloc perissable" id="joueurs-bloc" aria-labelledby="h-joueurs" hidden>
+    <h2 id="h-joueurs">Joueurs</h2>
+    <ul class="joueurs" id="joueurs"></ul>
+  </section>
+  <section class="score-live perissable" id="score" aria-label="Bilan des matchs" hidden></section>
+
+  <dl class="stats perissable">
+    <div class="stat hero"><dt>Épisode<span data-v="bilanDe"></span></dt><dd><span class="glyphes" data-v="episode"></span><small data-v="pas"></small></dd></div>
+    <div class="stat"><dt><span data-v="recompenseTitre">Récompense</span><span data-v="bilanDe"></span></dt><dd><span class="glyphes" data-v="recompense"></span><small data-v="recompenseNote"></small></dd></div>
+    <div class="stat"><dt>Moyenne <span data-v="fenetre">50</span><span data-v="bilanDe"></span></dt><dd><span class="glyphes" data-v="moyenne"></span><small data-v="tendance"></small></dd></div>
+    <div class="stat"><dt>Record<span data-v="bilanDe"></span></dt><dd><span class="glyphes" data-v="record"></span><small data-v="recordEp"></small></dd></div>
+    <div class="stat"><dt>Décisions / s</dt><dd><span class="glyphes" data-v="fps"></span><small data-v="vitesse"></small></dd></div>
+    <div class="stat"><dt>Expériences / s</dt><dd><span class="glyphes" data-v="rate"></span><small data-v="rateNote"></small></dd></div>
+    <div class="stat"><dt>Mises à jour</dt><dd><span class="glyphes" data-v="maj"></span><small data-v="majNote"></small></dd></div>
+    <div class="stat"><dt>Perte (loss)</dt><dd><span class="glyphes" data-v="perte"></span><small data-v="perteNote"></small></dd></div>
+    <div class="stat"><dt>Epsilon</dt><dd><span class="glyphes" data-v="epsilon"></span><small data-v="epsilonNote"></small></dd></div>
+  </dl>
+
+  <section class="bloc perissable" id="bloc-jeu" aria-labelledby="h-jeu" hidden>
+    <header><h2 id="h-jeu">Jeu et récompense</h2><span class="mode siege" id="jeu-portee">Portée : —</span></header>
+    <p class="note">Match en cours, ou dernier match terminé. Le total d'apprentissage brut, guidage et malus compris, n'est pas un score : hors des coins, il augmente même quand Ale reste immobile loin de la balle.</p>
+    <p class="note" id="jeu-echelle"></p>
+    <p class="note" id="jeu-danger" hidden>Frappe dangereuse : petit bonus pour une frappe offensive qui part droit vers un adversaire encore en vie. Il sert à l'apprentissage mais ne compte pas dans les événements, qui restent comparables avec les versions précédentes.</p>
+    <div class="cartes" id="jeu-cartes"></div>
+  </section>
+
+  <section class="bloc perissable" id="bloc-redo" aria-labelledby="h-redo" hidden>
+    <header><h2 id="h-redo">ReDo, recyclage des neurones</h2><span class="note">Cerveau qui apprend, quelle que soit l'Ale à l'écran</span></header>
+    <dl class="suivi">
+      <div><dt>État</dt><dd data-v="redoEtat">—</dd></div>
+      <div><dt>Prochain contrôle</dt><dd data-v="redoProchain">—</dd></div>
+      <div><dt>Dernier contrôle</dt><dd data-v="redoDernier">—</dd></div>
+      <div><dt>Recyclés au dernier contrôle</dt><dd data-v="redoRecycles">—</dd></div>
+      <div><dt>Recyclages au total</dt><dd data-v="redoTotal">—</dd></div>
+      <div><dt>Neurone dormant si activité</dt><dd data-v="redoSeuil">—</dd></div>
+      <div><dt>Période</dt><dd data-v="redoPeriode">—</dd></div>
+    </dl>
+    <table id="redo-table" hidden>
+      <caption class="sous">Neurones dormants au dernier contrôle</caption>
+      <thead><tr><th scope="col">Couche</th><th scope="col">Avant</th><th scope="col">Recyclés</th><th scope="col">Après</th></tr></thead>
+      <tbody id="redo-couches"></tbody>
+    </table>
+    <p class="note">Dormant pour ReDo : amplitude moyenne très faible par rapport à sa couche, sur un échantillon de la mémoire. Ce n'est pas le repère ☒ du réseau, qui compte les neurones rarement allumés dans les dernières décisions. Les deux nombres peuvent différer.</p>
+  </section>
+
+  <section class="bloc perissable" id="bloc-sante" aria-labelledby="h-sante" hidden>
+    <header><h2 id="h-sante">Stabilité et liaison</h2><span class="note">Le réseau change-t-il ses choix, et répond-il à temps au jeu ?</span></header>
+
+    <div class="partie" id="stab" hidden>
+      <h3 class="sous">Stabilité des choix</h3>
+      <p class="grand"><b data-v="stabAccord">—</b> <span>des choix identiques à la génération précédente</span></p>
+      <p class="note" id="stab-attente" hidden></p>
+      <dl class="suivi" id="stab-details">
+        <div><dt>Même choix que la référence initiale</dt><dd data-v="stabReference">—</dd></div>
+        <div><dt>Écart médian entre les deux meilleurs choix</dt><dd data-v="stabMarge">—</dd></div>
+        <div><dt>Situations comparées</dt><dd data-v="stabEchantillon">—</dd></div>
+        <div><dt>Dernière mesure</dt><dd data-v="stabDerniere">—</dd></div>
+      </dl>
+      <canvas id="stab-courbe" role="img" aria-label="Évolution de l'accord entre générations"></canvas>
+      <p class="note" data-v="stabCourbe"></p>
+      <p class="note">Le réseau est interrogé sur les mêmes situations à chaque génération. Stable ne veut pas dire bon, et une chute brutale signale seulement que sa façon de jouer a changé.</p>
+    </div>
+
+    <div class="partie" id="liaison" hidden>
+      <h3 class="sous">Réponses au jeu</h3>
+      <p class="note" id="liaison-attente" hidden></p>
+      <dl class="suivi" id="liaison-details">
+        <div><dt>Paquets reçus</dt><dd data-v="lPaquets">—</dd></div>
+        <div><dt>Réponses envoyées</dt><dd data-v="lReponses">—</dd></div>
+        <div><dt>Trop tardives, non envoyées</dt><dd data-v="lRetard">—</dd></div>
+        <div><dt>Décisions jamais reçues</dt><dd data-v="lManquantes">—</dd></div>
+        <div><dt>Silences de plus de 0,5 s</dt><dd data-v="lSilences">—</dd></div>
+        <div><dt>Paquets illisibles</dt><dd data-v="lInvalides">—</dd></div>
+        <div><dt>Coupures courtes traversées</dt><dd data-v="lMicro">—</dd></div>
+        <div><dt>Trajectoires coupées</dt><dd data-v="lCoupures">—</dd></div>
+      </dl>
+      <dl class="temps" id="liaison-temps">
+        <div><dt>Temps de réponse au jeu</dt><dd data-v="lLatence">—</dd></div>
+        <div><dt>Attente avant lecture</dt><dd data-v="lAttente">—</dd></div>
+        <div><dt>Travail après la réponse</dt><dd data-v="lTravail">—</dd></div>
+      </dl>
+      <p class="note" data-v="lNote"></p>
+    </div>
+
+    <div class="partie" id="sauvegarde" hidden>
+      <h3 class="sous">Enregistrement automatique</h3>
+      <dl class="suivi">
+        <div><dt>État</dt><dd data-v="sEtat">—</dd></div>
+        <div><dt>Durée du dernier</dt><dd data-v="sDuree">—</dd></div>
+        <div><dt>Il y a</dt><dd data-v="sAge">—</dd></div>
+        <div><dt>Erreur</dt><dd data-v="sErreur">—</dd></div>
+      </dl>
+    </div>
+
+    <div class="partie" id="reglages" hidden>
+      <h3 class="sous">Réglages en vigueur</h3>
+      <dl class="suivi">
+        <div><dt>Dossier</dt><dd data-v="oDossier">—</dd></div>
+        <div><dt>Vitesse d'apprentissage</dt><dd data-v="oLr">—</dd></div>
+        <div><dt>Mémoire</dt><dd data-v="oMemoire">—</dd></div>
+        <div><dt>Miroir gauche-droite</dt><dd data-v="oMiroir">—</dd></div>
+        <div><dt>Guidage sous la balle verticale</dt><dd data-v="oApproche">—</dd></div>
+        <div><dt>Bonus de frappe dangereuse</dt><dd data-v="oDanger">—</dd></div>
+        <div><dt>Recyclage ReDo</dt><dd data-v="oRedo">—</dd></div>
+        <div><dt>Mesure automatique</dt><dd data-v="oMesure">—</dd></div>
+      </dl>
+      <p class="note">Ces réglages se choisissent au lancement de main.py.</p>
+    </div>
+  </section>
+
+  <section class="bloc perissable" id="bloc-mesures" aria-labelledby="h-mesures" hidden>
+    <header><h2 id="h-mesures">Mesures contre adversaires fixes</h2><span class="note">Une Ale 1 figée contre trois références, pour voir si elle progresse vraiment</span></header>
+    <p class="note" id="mesure-attente" hidden></p>
+    <div id="mesure-details">
+      <p class="note" id="mesure-pause" hidden>Une pause annule la mesure en cours. Elle sera rejouée au match suivant.</p>
+      <dl class="suivi">
+        <div><dt>État</dt><dd data-v="mEtat">—</dd></div>
+        <div><dt>Prochaine mesure</dt><dd data-v="mProchaine">—</dd></div>
+        <div><dt>Fréquence</dt><dd data-v="mFrequence">—</dd></div>
+        <div><dt>Mesures terminées</dt><dd data-v="mNombre">—</dd></div>
+      </dl>
+      <p class="sous lignes-titre">Dernier résultat</p>
+      <p class="note" id="mesure-aucune" hidden>Aucune mesure terminée pour l'instant.</p>
+      <dl class="suivi" id="mesure-dernier" hidden>
+        <div><dt>Cerveau mesuré</dt><dd data-v="mMaj">—</dd></div>
+        <div><dt>Matchs joués</dt><dd data-v="mMatchs">—</dd></div>
+        <div><dt>Victoires</dt><dd data-v="mVictoires">—</dd></div>
+        <div><dt>Place moyenne</dt><dd data-v="mPlace">—</dd></div>
+        <div><dt>Score de placement</dt><dd data-v="mScore">—</dd></div>
+        <div><dt>Bilan KO par match</dt><dd data-v="mKo">—</dd></div>
+        <div><dt>Frappes par minute</dt><dd data-v="mFrappes">—</dd></div>
+        <div><dt>Temps de balle verticale</dt><dd data-v="mVerticale">—</dd></div>
+        <div><dt>Temps dans les coins</dt><dd data-v="mCoins">—</dd></div>
+        <div><dt>Coupures pendant la mesure</dt><dd data-v="mCoupures">—</dd></div>
+        <div><dt>Empreinte de la référence adverse</dt><dd data-v="mReference">—</dd></div>
+      </dl>
+      <p class="sous lignes-titre">Historique, le plus récent en haut</p>
+      <ul class="lignes" id="mesure-historique"></ul>
+      <p class="note">Score de placement : 100 % veut dire toujours première, 0 % toujours dernière. Peu de matchs varient beaucoup par hasard, regardez la tendance sur plusieurs mesures.</p>
+    </div>
+  </section>
+
+  <div class="arene">
+    <section class="bloc perissable" id="bloc-reseau" aria-labelledby="h-reseau">
+      <header>
+        <h2 id="h-reseau">Réseau d'Ale</h2>
+        <span class="mode siege" data-v="siege" hidden></span>
+      </header>
+      <p class="note cle">1 case = 1 neurone · couleur = couche · intensité = valeur / échelle fournie pour la couche (jamais le maximum de l'image) · ☒ très peu actif (allumé moins de 0,1 % des décisions récentes) · coin blanc : au-delà de l'échelle · entrées : au-dessus du trait = positif, en dessous = négatif (échelle fixe ±1)</p>
+      <div id="reseau"></div>
+      <div class="contrib" id="contrib"></div>
+    </section>
+
+    <section class="bloc" id="bloc-courbe" aria-labelledby="h-courbe">
+      <header>
+        <h2 id="h-courbe">Courbe d'apprentissage<span data-v="bilanDe"></span></h2>
+        <div class="legende"><span><i></i>Entraînement</span><span><i class="eval"></i>Évaluation</span><span><i class="moy"></i>Moyenne mobile</span><span id="leg-vieux" hidden><b aria-hidden="true">×</b> Ancien (total brut)</span></div>
+      </header>
+      <div class="zone-courbe">
+        <canvas id="courbe" tabindex="0" role="img" aria-label="Courbe d'apprentissage, en attente de données. Flèches gauche et droite pour parcourir."></canvas>
+        <div class="vide" id="courbe-vide"><b>Aucun épisode terminé</b><span>La courbe démarre à la fin du premier épisode.</span></div>
+      </div>
+      <p class="lecture note" id="lecture" aria-live="off"></p>
+      <p class="note" id="courbe-note" hidden></p>
+      <p class="sous" data-v="recentTitre">Derniers épisodes</p>
+      <ul class="recents perissable" id="recents"></ul>
+    </section>
+
+    <section class="bloc perissable" id="bloc-decision" aria-labelledby="h-decision">
+      <header><h2 id="h-decision">Décision</h2><span class="mode siege" data-v="siege" hidden></span><span class="note"><span data-v="nbActions">Sorties</span> · valeur Q · ★ la plus haute · ▶ choisie</span></header>
+      <div class="choix">
+        <span class="mode" data-v="accord">En attente</span>
+        <p class="action-nom attente" data-v="action">En attente du cerveau</p>
+      </div>
+      <ul class="qlist" id="qlist"></ul>
+    </section>
+
+    <section class="bloc perissable" id="bloc-vision" aria-labelledby="h-vision">
+      <header><h2 id="h-vision">Vision</h2><span class="mode siege" data-v="siege" hidden></span></header>
+      <div class="ecran">
+        <img id="vision-img" alt="Image vue par l'IA" hidden>
+        <div class="vide" id="vision-vide"><b>Pas d'image</b><span>Le serveur n'envoie pas de vision pour l'instant.</span></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<dialog id="confirme" aria-labelledby="c-titre" aria-describedby="c-texte">
+  <h2 id="c-titre">Confirmer</h2>
+  <p id="c-texte"></p>
+  <form method="dialog" class="groupe">
+    <button value="non" autofocus>Annuler</button>
+    <button value="oui" class="danger" id="c-oui">Confirmer</button>
+  </form>
+</dialog>
+
+<!-- ═════════════ OVERLAY OBS ═════════════ -->
+<div id="overlay" hidden>
+  <section class="o" id="o-sens">
+    <h3 class="repere"><b data-v="suiviNom">—</b><span data-v="suiviVue">Vision et réseau</span></h3>
+    <div class="o-vue perissable">
+      <div class="o-ecran">
+        <img id="o-vision-img" alt="" hidden>
+        <div class="attente-txt" id="o-vision-vide">Pas d'image</div>
+      </div>
+      <dl class="o-mesures">
+        <div><dt>Global · décisions / s</dt><dd data-v="fpsT">—</dd></div>
+        <div><dt>Global · expériences / s</dt><dd data-v="rateT">—</dd></div>
+        <div id="o-maj"><dt data-v="majTitre">Global · mises à jour</dt><dd data-v="majT">—</dd></div>
+      </dl>
+    </div>
+    <div class="perissable" id="o-reseau"></div>
+    <p class="o-cle">1 case = 2 neurones · ☒ 2 peu actifs, ⧄ 1 (cumul du rôle)</p>
+  </section>
+
+  <section class="o" id="o-score">
+    <div class="case hero perissable"><span data-v="bilanTitre">Épisode</span><span class="glyphes" data-v="episode"></span></div>
+    <div class="case perissable"><span data-v="recompenseCourt">Récompense</span><span class="glyphes" data-v="recompense"></span></div>
+    <div class="case perissable"><span data-v="recordCourt">Record</span><span class="glyphes" data-v="record"></span></div>
+    <div class="case courbe-o perissable"><span data-v="progression">Progression</span><canvas id="o-courbe"></canvas></div>
+  </section>
+
+  <section class="o" id="o-choix">
+    <h3 class="repere"><b data-v="suiviNom">—</b><span data-v="suiviChoix">Décision</span></h3>
+    <div class="tags"><span class="mode nature" data-v="nature" hidden></span><span class="mode" data-v="accord">En attente</span></div>
+    <div class="perissable">
+      <p class="action-nom attente" data-v="action">En attente du cerveau</p>
+      <div class="sorties" id="sorties"></div>
+      <div class="legende-o"><span>Epsilon <b data-v="epsCourt">—</b></span><span>Q <b data-v="qChoisi">—</b></span></div>
+      <div class="contrib" id="o-contrib" hidden></div>
+    </div>
+  </section>
+
+  <section class="o perissable" id="o-jeu" aria-label="Jeu et récompense" hidden>
+    <div>
+      <h4 class="repere"><b data-v="jeuNom">Ale 1</b><span data-v="jeuTitre">match</span></h4>
+      <dl>
+        <div><dt>Coins (temps)</dt><dd data-v="jCoins">—</dd></div>
+        <div><dt>Balle verticale</dt><dd data-v="jVerticale">—</dd></div>
+        <div><dt>Blocage en cours</dt><dd data-v="jBlocage">—</dd></div>
+        <div><dt>Inactif · max</dt><dd data-v="jInactivite">—</dd></div>
+      </dl>
+    </div>
+    <div>
+      <h4>Frappes / min</h4>
+      <dl>
+        <div><dt>Toutes directions</dt><dd data-v="jFrappes">—</dd></div>
+        <div><dt>Offensives (+0,15)</dt><dd data-v="jOffensives">—</dd></div>
+        <div><dt>Dernière frappe</dt><dd data-v="jDepuis">—</dd></div>
+      </dl>
+    </div>
+    <div>
+      <h4>Balle</h4>
+      <dl>
+        <div><dt>Distance directe</dt><dd data-v="jDistance">—</dd></div>
+        <div><dt>Écart horizontal</dt><dd data-v="jEcart">—</dd></div>
+        <div><dt>Vitesse moy.</dt><dd data-v="jVitesse">—</dd></div>
+        <div><dt>Vitesse max</dt><dd data-v="jVitesseMax">—</dd></div>
+      </dl>
+    </div>
+    <div class="o-gain">
+      <h4><span>Événements</span><b data-v="jEvenements">—</b></h4>
+      <dl id="o-parts">
+        <div hidden><dt></dt><dd></dd></div>
+        <div hidden><dt></dt><dd></dd></div>
+        <div hidden><dt></dt><dd></dd></div>
+        <div hidden><dt></dt><dd></dd></div>
+        <div hidden><dt></dt><dd></dd></div>
+        <div hidden><dt></dt><dd></dd></div>
+        <div hidden><dt></dt><dd></dd></div>
+        <div hidden><dt></dt><dd></dd></div>
+      </dl>
+      <p>Total brut <b data-v="jTotal">—</b> · pas un score</p>
+    </div>
+  </section>
+
+  <div class="perissable" id="o-joueurs"></div>
+  <section class="o perissable" id="o-vies" hidden></section>
+  <div id="o-alerte" hidden></div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
